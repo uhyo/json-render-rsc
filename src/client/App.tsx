@@ -81,10 +81,20 @@ export function App() {
               <div className="error">Error: {error}</div>
             ) : isRenderable(spec) ? (
               <JSONUIProvider registry={registry} initialState={{}}>
-                <Renderer spec={spec!} registry={registry} />
+                <Renderer
+                  spec={spec!}
+                  registry={registry}
+                  loading={status === "streaming"}
+                />
               </JSONUIProvider>
+            ) : status === "streaming" ? (
+              <div className="skeleton-root">
+                <div className="skeleton skeleton-line" style={{ width: "40%" }} />
+                <div className="skeleton skeleton-line" style={{ width: "85%" }} />
+                <div className="skeleton skeleton-line" style={{ width: "70%" }} />
+              </div>
             ) : (
-              <div className="placeholder">Waiting for first patch…</div>
+              <div className="placeholder">Pick a sample to start streaming.</div>
             )}
           </div>
         </section>
