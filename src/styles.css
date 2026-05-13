@@ -244,6 +244,13 @@ body,
 .stack-gap-lg {
   gap: 20px;
 }
+.stack-loading {
+  min-height: 0;
+  transition: min-height 0.35s ease;
+}
+.stack-column.stack-loading {
+  min-height: 140px;
+}
 
 .card {
   background: var(--bg-elev-2);
@@ -272,6 +279,15 @@ body,
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* Smoothly relax the loading envelope when streaming ends. */
+  min-height: 0;
+  transition: min-height 0.35s ease;
+}
+/* While streaming, the card reserves a roughly card-sized envelope; the
+ * flex-grow skeleton-fill inside the body soaks up any difference between
+ * the real content height and this envelope so the card doesn't bounce. */
+.card-body-loading {
+  min-height: 320px;
 }
 
 .heading {
@@ -397,6 +413,14 @@ body,
   flex-direction: column;
   gap: 8px;
   padding: 16px 0;
+}
+/* The fill-skeleton absorbs any leftover vertical space inside a streaming
+ * container (Card body or column Stack). It grows to fill, shrinks as real
+ * content arrives, and vanishes when streaming completes. */
+.skeleton-fill {
+  flex: 1 1 auto;
+  min-height: 24px;
+  align-self: stretch;
 }
 @keyframes skeleton-shimmer {
   0% {

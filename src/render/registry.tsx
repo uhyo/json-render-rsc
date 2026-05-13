@@ -43,18 +43,37 @@ export const { registry } = defineRegistry(catalog, {
       const missing = loading
         ? missingChildCount(children, declaredChildCount(ctx))
         : 0;
+      // For row stacks we don't reserve a vertical envelope — they're usually
+      // a strip of badges/metrics and the height is dominated by their natural
+      // size, not by how many haven't streamed yet.
+      const reserveEnvelope = loading && direction === "column";
       return (
-        <div className={`stack stack-${direction} stack-gap-${gap}`}>
+        <div
+          className={`stack stack-${direction} stack-gap-${gap}${
+            reserveEnvelope ? " stack-loading" : ""
+          }`}
+        >
           {children}
           {Array.from({ length: missing }).map((_, i) => (
             <SkeletonBlock key={`sk-${i}`} />
           ))}
+          {reserveEnvelope && (
+            <div className="skeleton skeleton-fill" aria-hidden />
+          )}
         </div>
       );
     },
 
     Card: (ctx) => {
       const { props, children, loading } = ctx;
+      // While the stream is in flight we (a) render one skeleton per
+      // declared-but-missing child to show structure, and (b) anchor the card
+      // body to a min-height so it can't bounce as nested containers stream
+      // in and unfurl their own skeletons. A flex-grow "fill" skeleton at the
+      // end absorbs the difference between real content height and that
+      // envelope, so the card stays the same size whether 0% or 99% of its
+      // children have arrived. When loading ends, the min-height transitions
+      // away smoothly.
       const missing = loading
         ? missingChildCount(children, declaredChildCount(ctx))
         : 0;
@@ -63,11 +82,14 @@ export const { registry } = defineRegistry(catalog, {
           {props.title ? (
             <header className="card-title">{props.title}</header>
           ) : null}
-          <div className="card-body">
+          <div className={`card-body${loading ? " card-body-loading" : ""}`}>
             {children}
             {Array.from({ length: missing }).map((_, i) => (
               <SkeletonBlock key={`sk-${i}`} />
             ))}
+            {loading && (
+              <div className="skeleton skeleton-fill" aria-hidden />
+            )}
           </div>
         </section>
       );
