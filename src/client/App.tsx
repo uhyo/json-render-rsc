@@ -1,12 +1,22 @@
 import { useMemo, useState } from "react";
-import { JSONUIProvider, Renderer } from "@json-render/react";
 import type { Spec } from "@json-render/core";
 import { registry } from "../render/registry";
+import { RenderRoot } from "../render/render-root";
 import { samples } from "../samples/specs";
 import { useStreamingSpec } from "./use-streaming-spec";
 
 function isRenderable(spec: Spec | null): boolean {
-  return !!spec && !!spec.root && !!spec.elements?.[spec.root];
+  return !!spec && !!spec.root;
+}
+
+function TopSkeleton() {
+  return (
+    <div className="skeleton-root">
+      <div className="skeleton skeleton-line" style={{ width: "40%" }} />
+      <div className="skeleton skeleton-line" style={{ width: "85%" }} />
+      <div className="skeleton skeleton-line" style={{ width: "70%" }} />
+    </div>
+  );
 }
 
 export function App() {
@@ -80,19 +90,12 @@ export function App() {
             {error ? (
               <div className="error">Error: {error}</div>
             ) : isRenderable(spec) ? (
-              <JSONUIProvider registry={registry} initialState={{}}>
-                <Renderer
-                  spec={spec!}
-                  registry={registry}
-                  loading={status === "streaming"}
-                />
-              </JSONUIProvider>
-            ) : status === "streaming" ? (
-              <div className="skeleton-root">
-                <div className="skeleton skeleton-line" style={{ width: "40%" }} />
-                <div className="skeleton skeleton-line" style={{ width: "85%" }} />
-                <div className="skeleton skeleton-line" style={{ width: "70%" }} />
-              </div>
+              <RenderRoot
+                spec={spec!}
+                registry={registry}
+                loading={status === "streaming"}
+                rootFallback={<TopSkeleton />}
+              />
             ) : (
               <div className="placeholder">Pick a sample to start streaming.</div>
             )}

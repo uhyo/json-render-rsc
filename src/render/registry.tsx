@@ -1,24 +1,7 @@
-import { Children, type ReactNode } from "react";
+import { Children, Suspense, type ReactNode } from "react";
 import { defineRegistry } from "@json-render/react";
 import { catalog } from "./catalog";
-
-// The runtime passes the full FlatElement on every component render, but the
-// typed ComponentContext doesn't surface it. We narrow it here so containers
-// can compare declared vs. rendered children to decide how many skeletons to
-// emit while streaming.
-type WithElement = {
-  element: { children?: readonly string[] | null };
-};
-
-function declaredChildCount(ctx: unknown): number {
-  const el = (ctx as WithElement).element;
-  return el?.children?.length ?? 0;
-}
-
-function missingChildCount(children: ReactNode, declared: number): number {
-  const rendered = Children.toArray(children).length;
-  return Math.max(0, declared - rendered);
-}
+import { useStreaming } from "./render-root";
 
 function SkeletonLine({ width = "100%" }: { width?: string }) {
   return <div className="skeleton skeleton-line" style={{ width }} />;
@@ -34,62 +17,50 @@ function SkeletonBlock() {
   );
 }
 
+/**
+ * Wrap each child in its own <Suspense> boundary so a single missing child
+ * shows a skeleton at *its* position, instead of suspending the whole
+ * container. Container components delegate to this helper.
+ */
+function suspendedChildren(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).map((child, i) => (
+    <Suspense key={i} fallback={<SkeletonBlock />}>
+      {child}
+    </Suspense>
+  ));
+}
+
 export const { registry } = defineRegistry(catalog, {
   components: {
-    Stack: (ctx) => {
-      const { props, children, loading } = ctx;
+    Stack: ({ props, children }) => {
       const gap = props.gap ?? "md";
       const direction = props.direction ?? "column";
-      const missing = loading
-        ? missingChildCount(children, declaredChildCount(ctx))
-        : 0;
-      // For row stacks we don't reserve a vertical envelope — they're usually
-      // a strip of badges/metrics and the height is dominated by their natural
-      // size, not by how many haven't streamed yet.
-      const reserveEnvelope = loading && direction === "column";
+      const streaming = useStreaming();
+      // Only column stacks bother reserving a vertical envelope — row stacks
+      // are strips of badges/metrics whose height is dominated by their
+      // natural size, not by what hasn't streamed yet.
+      const reserveEnvelope = streaming && direction === "column";
       return (
         <div
           className={`stack stack-${direction} stack-gap-${gap}${
             reserveEnvelope ? " stack-loading" : ""
           }`}
         >
-          {children}
-          {Array.from({ length: missing }).map((_, i) => (
-            <SkeletonBlock key={`sk-${i}`} />
-          ))}
-          {reserveEnvelope && (
-            <div className="skeleton skeleton-fill" aria-hidden />
-          )}
+          {suspendedChildren(children)}
         </div>
       );
     },
 
-    Card: (ctx) => {
-      const { props, children, loading } = ctx;
-      // While the stream is in flight we (a) render one skeleton per
-      // declared-but-missing child to show structure, and (b) anchor the card
-      // body to a min-height so it can't bounce as nested containers stream
-      // in and unfurl their own skeletons. A flex-grow "fill" skeleton at the
-      // end absorbs the difference between real content height and that
-      // envelope, so the card stays the same size whether 0% or 99% of its
-      // children have arrived. When loading ends, the min-height transitions
-      // away smoothly.
-      const missing = loading
-        ? missingChildCount(children, declaredChildCount(ctx))
-        : 0;
+    Card: ({ props, children }) => {
+      const streaming = useStreaming();
       return (
         <section className={`card card-accent-${props.accent ?? "blue"}`}>
           {props.title ? (
             <header className="card-title">{props.title}</header>
           ) : null}
-          <div className={`card-body${loading ? " card-body-loading" : ""}`}>
-            {children}
-            {Array.from({ length: missing }).map((_, i) => (
-              <SkeletonBlock key={`sk-${i}`} />
-            ))}
-            {loading && (
-              <div className="skeleton skeleton-fill" aria-hidden />
-            )}
+          <div className={`card-body${streaming ? " card-body-loading" : ""}`}>
+            {suspendedChildren(children)}
+            {streaming && <div className="skeleton skeleton-fill" aria-hidden />}
           </div>
         </section>
       );
