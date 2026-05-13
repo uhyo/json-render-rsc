@@ -18,9 +18,10 @@ function SkeletonBlock() {
 }
 
 /**
- * Wrap each child in its own <Suspense> boundary so a single missing child
- * shows a skeleton at *its* position, instead of suspending the whole
- * container. Container components delegate to this helper.
+ * Helper that wraps each child in its own <Suspense> boundary with a
+ * SkeletonBlock fallback. Same pattern Stack uses inline below, packaged for
+ * containers that don't need anything custom per child. See Stack for the
+ * unwrapped version.
  */
 function suspendedChildren(children: ReactNode): ReactNode[] {
   return Children.toArray(children).map((child, i) => (
@@ -32,6 +33,17 @@ function suspendedChildren(children: ReactNode): ReactNode[] {
 
 export const { registry } = defineRegistry(catalog, {
   components: {
+    // -------------------------------------------------------------------
+    // Stack — example of using <Suspense> directly in a component renderer.
+    //
+    // With our custom RenderElement (src/render/render-root.tsx), any child
+    // whose element hasn't streamed in yet throws a never-resolving Promise.
+    // Each child wrapped in its own <Suspense> means a single missing child
+    // only swaps its own slot with the fallback — siblings that *have*
+    // streamed render normally. Drop the <Suspense> and a missing child
+    // would suspend Stack's entire children block (or escape upward to the
+    // next boundary), which is rarely what you want.
+    // -------------------------------------------------------------------
     Stack: ({ props, children }) => {
       const gap = props.gap ?? "md";
       const direction = props.direction ?? "column";
@@ -46,11 +58,18 @@ export const { registry } = defineRegistry(catalog, {
             reserveEnvelope ? " stack-loading" : ""
           }`}
         >
-          {suspendedChildren(children)}
+          {Children.toArray(children).map((child, i) => (
+            <Suspense key={i} fallback={<SkeletonBlock />}>
+              {child}
+            </Suspense>
+          ))}
         </div>
       );
     },
 
+    // Card uses the suspendedChildren helper — same pattern as Stack above,
+    // just factored out. Reach for the helper once you've written the same
+    // per-child <Suspense> mapping a couple of times.
     Card: ({ props, children }) => {
       const streaming = useStreaming();
       return (
